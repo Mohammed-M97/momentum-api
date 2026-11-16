@@ -54,6 +54,29 @@ app.get("/", (req, res) => {
   res.send("Momentum API is alive");
 });
 
+const HEALTH_TIMEOUT_MS = 3000;
+
+app.get("/health", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ success: false, data: { db: "down" } });
+  }
+
+  try {
+    await Promise.race([
+      mongoose.connection.db.admin().ping(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("ping timeout")), HEALTH_TIMEOUT_MS),
+      ),
+    ]);
+    res.json({ success: true, data: { db: "up" } });
+  } catch (err) {
+    console.error("[health] DB check failed:", err.message);
+    res.status(503).json({ success: false, data: { db: "down" } });
+  }
+});
+
 app.listen(port, host, () => {
   console.log(`Server listening on ${host}:${port}`);
 });
