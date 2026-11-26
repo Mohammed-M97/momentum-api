@@ -23,7 +23,8 @@ const isPreview = (origin) => {
 
 app.use(
   cors({
-    origin: (origin, cb) => cb(null, origin === corsOrigin || isPreview(origin) ? origin : false),
+    origin: (origin, cb) =>
+      cb(null, origin === corsOrigin || isPreview(origin) ? origin : false),
     maxAge: 86400,
   }),
 );
@@ -53,7 +54,7 @@ mongoose
 app.get("/", (req, res) => {
   res.send("Momentum API is alive");
 });
-
+// Cheick if health is UptimeRobot
 const HEALTH_TIMEOUT_MS = 3000;
 
 app.get("/health", async (req, res) => {
@@ -63,17 +64,23 @@ app.get("/health", async (req, res) => {
     return res.status(503).json({ success: false, data: { db: "down" } });
   }
 
+  let timer;
   try {
     await Promise.race([
       mongoose.connection.db.admin().ping(),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("ping timeout")), HEALTH_TIMEOUT_MS),
-      ),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("ping timeout")),
+          HEALTH_TIMEOUT_MS,
+        );
+      }),
     ]);
     res.json({ success: true, data: { db: "up" } });
   } catch (err) {
     console.error("[health] DB check failed:", err.message);
     res.status(503).json({ success: false, data: { db: "down" } });
+  } finally {
+    clearTimeout(timer);
   }
 });
 
